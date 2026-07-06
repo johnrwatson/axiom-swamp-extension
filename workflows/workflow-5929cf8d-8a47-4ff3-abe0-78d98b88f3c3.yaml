@@ -1,0 +1,31 @@
+id: 5929cf8d-8a47-4ff3-abe0-78d98b88f3c3
+name: "@john/axiom-retention-audit"
+description: |
+  Snapshot the retention configuration of every dataset in the workspace so
+  governance/finops can see at a glance which datasets are unbounded, which
+  carry costly long retention, and which are correctly capped. List-datasets
+  returns one resource per dataset; downstream reports/CEL can filter on
+  `retentionDays`, `useRetentionPeriod`, and `kind`.
+tags:
+  domain: observability
+  provider: axiom
+  category: governance
+inputs:
+  properties: {}
+  required: []
+jobs:
+  - name: audit
+    description: List every dataset and capture its retention configuration.
+    steps:
+      - name: list
+        description: One `dataset` resource per dataset, including retentionDays and useRetentionPeriod.
+        task:
+          type: model_method
+          modelIdOrName: axiom-dataset
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

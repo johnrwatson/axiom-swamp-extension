@@ -1,0 +1,48 @@
+id: e8ea3868-d81b-439a-b659-418c5d075618
+name: "@john/axiom-rbac-snapshot"
+description: |
+  Compliance / security snapshot: lists every user, role, and group in the
+  workspace. Run this on a schedule and diff successive runs to detect
+  unexpected privilege grants, stale accounts, or role creep. Combine with a
+  report extension for a quarterly access review.
+tags:
+  domain: observability
+  provider: axiom
+  category: security-audit
+inputs:
+  properties: {}
+  required: []
+jobs:
+  - name: snapshot
+    description: Inventory users, roles, groups in parallel.
+    steps:
+      - name: users
+        description: Every user — id, email, role assignment, last login (if exposed).
+        task:
+          type: model_method
+          modelIdOrName: axiom-user
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: roles
+        description: Every RBAC role and its capability map.
+        task:
+          type: model_method
+          modelIdOrName: axiom-rbac-role
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: groups
+        description: Every RBAC group and its member list / role assignments.
+        task:
+          type: model_method
+          modelIdOrName: axiom-rbac-group
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

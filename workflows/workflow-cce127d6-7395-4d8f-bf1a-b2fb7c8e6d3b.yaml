@@ -1,0 +1,49 @@
+id: cce127d6-7395-4d8f-bf1a-b2fb7c8e6d3b
+name: "@john/axiom-trace-lookup"
+description: |
+  Fetch every span belonging to a single trace_id and write the ordered
+  result so a workflow can chain off it (e.g. send to an LLM for explanation,
+  or open a trace viewer URL). Lookback defaults to 24h so cold traces still
+  resolve; widen with `lookback=7d` when investigating older incidents.
+tags:
+  domain: observability
+  provider: axiom
+inputs:
+  properties:
+    dataset:
+      type: string
+      description: Axiom dataset that holds the trace. Required.
+    traceId:
+      type: string
+      description: The OpenTelemetry trace_id to fetch (hex string, typically 32 chars).
+    lookback:
+      type: string
+      default: "24h"
+      description: How far back to search. Compact duration string ("30m", "24h", "7d", …).
+    limit:
+      type: integer
+      default: 1000
+      description: Maximum spans to return. Trace lookup is sorted by `_time asc`, so the earliest spans win when truncated.
+  required:
+    - dataset
+    - traceId
+jobs:
+  - name: fetch
+    description: Pull every span tagged with the trace_id, oldest first.
+    steps:
+      - name: spans
+        description: APL `where trace_id == '<id>' | sort by _time asc`.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where trace_id == '${{ inputs.traceId }}' | sort by _time asc | limit ${{ inputs.limit }}"
+            lookback: ${{ inputs.lookback }}
+            name: trace-${{ inputs.traceId }}
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

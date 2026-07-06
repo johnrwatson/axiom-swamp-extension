@@ -1,0 +1,74 @@
+id: 6f1c58a7-2ef6-4bad-a978-20d93e292e43
+name: "@john/axiom-error-triage"
+description: |
+  Triage errors in an Axiom dataset over a recent window. Runs two queries:
+  a count-by-group rollup so you can see which services/scopes are noisy, and
+  a sorted sample of the most-recent matching events (with trace_ids you can
+  feed into `axiom-trace-lookup`). The error predicate is configurable because
+  every team encodes "error" differently — pick whichever APL fragment matches
+  your conventions.
+tags:
+  domain: observability
+  provider: axiom
+inputs:
+  properties:
+    dataset:
+      type: string
+      description: Axiom dataset to triage. Required.
+    errorPredicate:
+      type: string
+      default: "tostring(['attributes.custom']['outcome']) !in ('success', '')"
+      description: |
+        APL where-clause fragment that identifies an "error" event. Sensible
+        starting points for common conventions:
+          OTel custom outcome:  tostring(['attributes.custom']['outcome']) !in ('success', '')
+          OTel error attribute: tostring(['attributes.error']) == 'true'
+          syslog severity:      ['severity_text'] in ('error', 'fatal', 'critical')
+          structured logs:      tostring(['level']) in ('error', 'fatal')
+    groupByField:
+      type: string
+      default: "['service.name'], ['scope.name']"
+      description: APL group expression — one or more bracketed column refs.
+    lookback:
+      type: string
+      default: "1h"
+      description: Time window to scan. Compact duration string ("15m", "1h", "24h", …).
+    sampleSize:
+      type: integer
+      default: 25
+      description: How many recent matching events to return for inspection.
+  required:
+    - dataset
+jobs:
+  - name: triage
+    description: Count errors by group, then pull recent samples in parallel.
+    steps:
+      - name: counts
+        description: Errors bucketed by the configured group field, top 50 by count.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where ${{ inputs.errorPredicate }} | summarize n=count() by ${{ inputs.groupByField }} | top 50 by n"
+            lookback: ${{ inputs.lookback }}
+            name: error-triage-counts
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: samples
+        description: Most-recent matching events, including trace_id and span_id for chaining into axiom-trace-lookup.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where ${{ inputs.errorPredicate }} | sort by _time desc | limit ${{ inputs.sampleSize }}"
+            lookback: ${{ inputs.lookback }}
+            name: error-triage-samples
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

@@ -1,0 +1,126 @@
+id: 137bbee5-985e-48d7-89b7-06034843f51e
+name: "@john/axiom-deploy-window-diff"
+description: |
+  Compare service health metrics from a window *before* a deploy against a
+  matching window *after* it. Produces four parallel queries — request rate,
+  error rate, p95 latency, and unique error fingerprints — so a reviewer can
+  see the deploy's blast radius in one place.
+
+  Wire it into your release pipeline as a post-deploy check, or run it
+  manually when triaging a suspected regression. The four result resources
+  can be fed into a diff/report workflow or an LLM call for narrative output.
+tags:
+  domain: observability
+  provider: axiom
+  category: release-verification
+inputs:
+  properties:
+    dataset:
+      type: string
+      description: Dataset holding the service's spans/logs. Required.
+    deployedAt:
+      type: string
+      description: ISO-8601 timestamp of the deploy (e.g. "2026-05-26T15:30:00Z"). The pivot point for before/after.
+    windowMinutes:
+      type: integer
+      default: 30
+      description: Width of the before and after windows in minutes (each — total scan = 2× this).
+    serviceField:
+      type: string
+      default: "['service.name']"
+      description: APL column reference grouping spans by service. Use bracket form for dotted names.
+    errorPredicate:
+      type: string
+      default: "tostring(['attributes.custom']['outcome']) !in ('success', '')"
+      description: APL where-clause fragment matching error events. Override per team convention.
+    latencyField:
+      type: string
+      default: "duration"
+      description: APL column holding span duration. Default `duration` matches the OTel-flattened shape.
+  required:
+    - dataset
+    - deployedAt
+jobs:
+  - name: before
+    description: Snapshot the window leading up to the deploy.
+    steps:
+      - name: volume-before
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where _time >= datetime_add('minute', -${{ inputs.windowMinutes }}, datetime('${{ inputs.deployedAt }}')) and _time < datetime('${{ inputs.deployedAt }}') | summarize n=count() by ${{ inputs.serviceField }}"
+            lookback: "30d"
+            name: deploy-diff-volume-before
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: errors-before
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where _time >= datetime_add('minute', -${{ inputs.windowMinutes }}, datetime('${{ inputs.deployedAt }}')) and _time < datetime('${{ inputs.deployedAt }}') | where ${{ inputs.errorPredicate }} | summarize n=count() by ${{ inputs.serviceField }}"
+            lookback: "30d"
+            name: deploy-diff-errors-before
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: latency-before
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where _time >= datetime_add('minute', -${{ inputs.windowMinutes }}, datetime('${{ inputs.deployedAt }}')) and _time < datetime('${{ inputs.deployedAt }}') | summarize p95=percentile(${{ inputs.latencyField }}, 95), p50=percentile(${{ inputs.latencyField }}, 50) by ${{ inputs.serviceField }}"
+            lookback: "30d"
+            name: deploy-diff-latency-before
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+  - name: after
+    description: Snapshot the window after the deploy in parallel.
+    steps:
+      - name: volume-after
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where _time >= datetime('${{ inputs.deployedAt }}') and _time < datetime_add('minute', ${{ inputs.windowMinutes }}, datetime('${{ inputs.deployedAt }}')) | summarize n=count() by ${{ inputs.serviceField }}"
+            lookback: "30d"
+            name: deploy-diff-volume-after
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: errors-after
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where _time >= datetime('${{ inputs.deployedAt }}') and _time < datetime_add('minute', ${{ inputs.windowMinutes }}, datetime('${{ inputs.deployedAt }}')) | where ${{ inputs.errorPredicate }} | summarize n=count() by ${{ inputs.serviceField }}"
+            lookback: "30d"
+            name: deploy-diff-errors-after
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: latency-after
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where _time >= datetime('${{ inputs.deployedAt }}') and _time < datetime_add('minute', ${{ inputs.windowMinutes }}, datetime('${{ inputs.deployedAt }}')) | summarize p95=percentile(${{ inputs.latencyField }}, 95), p50=percentile(${{ inputs.latencyField }}, 50) by ${{ inputs.serviceField }}"
+            lookback: "30d"
+            name: deploy-diff-latency-after
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

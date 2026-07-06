@@ -1,0 +1,10 @@
+type: '@john/axiom-rbac-group'
+typeVersion: 2026.05.26.1
+id: 0455957b-e4b7-4a5d-92be-dd9561794e71
+name: axiom-rbac-group
+version: 1
+tags: {}
+globalArguments:
+  apiUrl: 'https://api.axiom.co'
+  dataset: swamp_club_dev
+methods: {}

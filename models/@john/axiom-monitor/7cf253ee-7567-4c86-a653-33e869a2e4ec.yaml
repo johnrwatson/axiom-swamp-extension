@@ -1,0 +1,10 @@
+type: '@john/axiom-monitor'
+typeVersion: 2026.05.26.1
+id: 7cf253ee-7567-4c86-a653-33e869a2e4ec
+name: axiom-monitor
+version: 1
+tags: {}
+globalArguments:
+  apiUrl: 'https://api.axiom.co'
+  dataset: swamp_club_dev
+methods: {}

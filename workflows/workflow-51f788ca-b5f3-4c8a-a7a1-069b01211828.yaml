@@ -1,0 +1,61 @@
+id: 51f788ca-b5f3-4c8a-a7a1-069b01211828
+name: "@john/axiom-noisy-monitor-finder"
+description: |
+  Find monitors that fired more than `thresholdFires` times in the supplied
+  lookback window. Alert fatigue is the silent killer of an on-call rotation;
+  this workflow surfaces the worst offenders so you can tune thresholds,
+  add hysteresis, or retire stale monitors.
+
+  Pulls the full monitor list, then fetches per-monitor history for the
+  monitorId given. (Per-monitor history requires an explicit ID — the API
+  doesn't expose a fleet-wide history endpoint.) For fleet-wide auditing,
+  invoke this workflow N times in parallel from a wrapper script.
+tags:
+  domain: observability
+  provider: axiom
+  category: alert-hygiene
+inputs:
+  properties:
+    monitorId:
+      type: string
+      description: ID of the monitor to inspect.
+    lookback:
+      type: string
+      default: "24h"
+      description: How far back to count fires. Compact duration string ("1h", "24h", "7d").
+    thresholdFires:
+      type: integer
+      default: 10
+      description: Informational threshold — surfaced in the result resource so reports can flag overshoots. The workflow itself never errors.
+  required:
+    - monitorId
+jobs:
+  - name: inspect
+    description: Look up the monitor + pull its alert history.
+    steps:
+      - name: monitor
+        description: Monitor definition (name, query, threshold, notifier IDs).
+        task:
+          type: model_method
+          modelIdOrName: axiom-monitor
+          methodName: get
+          inputs:
+            id: ${{ inputs.monitorId }}
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: history
+        description: Alert state transitions in the lookback window.
+        task:
+          type: model_method
+          modelIdOrName: axiom-monitor
+          methodName: history
+          inputs:
+            id: ${{ inputs.monitorId }}
+            lookback: ${{ inputs.lookback }}
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

@@ -1,0 +1,66 @@
+id: 817c147e-8c16-4a61-a742-6d6c01a3020c
+name: "@john/axiom-ingest-health-check"
+description: |
+  End-to-end probe of Axiom's ingestion path. Writes a single tagged event,
+  waits a configurable settle period, then queries for it. Use as a synthetic
+  check after collector upgrades, network reconfigurations, or as a scheduled
+  heartbeat (combine with `swamp serve` + a `trigger.schedule`).
+tags:
+  domain: observability
+  provider: axiom
+  category: synthetic-monitoring
+inputs:
+  properties:
+    dataset:
+      type: string
+      description: Dataset to probe. Required. The token must have ingest + query rights.
+    probeId:
+      type: string
+      default: "swamp-health-check"
+      description: Tag stamped on the probe event and used to re-query it. Use a unique value when running multiple probes in parallel.
+  required:
+    - dataset
+jobs:
+  - name: write
+    description: Ingest the probe event.
+    steps:
+      - name: ingest
+        description: POST a single tagged event so we can prove ingestion works end-to-end.
+        task:
+          type: model_method
+          modelIdOrName: axiom-ingest
+          methodName: ingest-events
+          inputs:
+            dataset: ${{ inputs.dataset }}
+            events:
+              - probeId: ${{ inputs.probeId }}
+                source: swamp-axiom-ingest-health-check
+                level: info
+                message: synthetic health-check event
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+  - name: verify
+    description: Query for the probe event we just wrote.
+    dependsOn:
+      - job: write
+        condition:
+          type: succeeded
+    steps:
+      - name: read-back
+        description: Count rows tagged with the probeId in the last 15 minutes.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | where probeId == '${{ inputs.probeId }}' | summarize n=count()"
+            lookback: "15m"
+            name: ingest-health-${{ inputs.probeId }}
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    weight: 0
+version: 1

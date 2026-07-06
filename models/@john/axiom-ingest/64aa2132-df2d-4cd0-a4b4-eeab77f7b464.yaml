@@ -1,0 +1,10 @@
+type: '@john/axiom-ingest'
+typeVersion: 2026.05.26.1
+id: 64aa2132-df2d-4cd0-a4b4-eeab77f7b464
+name: axiom-ingest
+version: 1
+tags: {}
+globalArguments:
+  apiUrl: 'https://api.axiom.co'
+  dataset: swamp_club_dev
+methods: {}

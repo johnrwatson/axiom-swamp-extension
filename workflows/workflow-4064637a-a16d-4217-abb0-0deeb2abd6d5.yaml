@@ -1,0 +1,67 @@
+id: 4064637a-a16d-4217-abb0-0deeb2abd6d5
+name: "@john/axiom-cardinality-explorer"
+description: |
+  Measure the cardinality (distinct value count) of selected fields over a
+  recent window. High-cardinality dimensions are the usual suspect when
+  queries get slow, dashboards lag, or storage costs spike. Use this to
+  spot fields that exploded in cardinality between releases — common with
+  un-bucketed request IDs leaking into a tag.
+
+  Supply a comma-separated list of fields. The workflow emits one count per
+  field as a single rollup row plus a top-N values listing per field.
+tags:
+  domain: observability
+  provider: axiom
+  category: query-performance
+inputs:
+  properties:
+    dataset:
+      type: string
+      description: Dataset to inspect. Required.
+    field:
+      type: string
+      description: APL column reference whose cardinality we want. Use bracket form for dotted names (`['service.name']`).
+    lookback:
+      type: string
+      default: "1h"
+      description: Time window. Cardinality is O(input), so widen carefully — start small.
+    topValues:
+      type: integer
+      default: 20
+      description: How many top values to surface alongside the total distinct count.
+  required:
+    - dataset
+    - field
+jobs:
+  - name: explore
+    description: Total distinct count + top-N value distribution for the field.
+    steps:
+      - name: cardinality
+        description: Single distinct count via APL `dcount`.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | summarize distinctValues=dcount(${{ inputs.field }})"
+            lookback: ${{ inputs.lookback }}
+            name: cardinality-total
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: top-values
+        description: Top N most-frequent values — quick visual on whether the field is bucketed or unbounded.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | summarize n=count() by ${{ inputs.field }} | top ${{ inputs.topValues }} by n"
+            lookback: ${{ inputs.lookback }}
+            name: cardinality-top-values
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

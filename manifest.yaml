@@ -1,0 +1,45 @@
+manifestVersion: 1
+name: "@john/axiom"
+version: "2026.05.26.1"
+description: "Query and interrogate Axiom datasets from swamp — list datasets, describe schemas, and run APL queries with results stored as model data."
+repository: https://github.com/johnrwatson/axiom-swamp-extension
+additionalFiles:
+  - README.md
+  - LICENSE.txt
+models:
+  - axiom-annotation.ts
+  - axiom-dashboard.ts
+  - axiom-dataset.ts
+  - axiom-field.ts
+  - axiom-ingest.ts
+  - axiom-mapfield.ts
+  - axiom-metrics-info.ts
+  - axiom-monitor.ts
+  - axiom-notifier.ts
+  - axiom-org.ts
+  - axiom-query.ts
+  - axiom-rbac-group.ts
+  - axiom-rbac-role.ts
+  - axiom-starred-query.ts
+  - axiom-token.ts
+  - axiom-user.ts
+  - axiom-vfield.ts
+  - axiom-view.ts
+workflows:
+  - workflow-137bbee5-985e-48d7-89b7-06034843f51e.yaml
+  - workflow-23e4889b-39b1-4913-bad9-6c2e003d08ed.yaml
+  - workflow-4064637a-a16d-4217-abb0-0deeb2abd6d5.yaml
+  - workflow-51f788ca-b5f3-4c8a-a7a1-069b01211828.yaml
+  - workflow-5929cf8d-8a47-4ff3-abe0-78d98b88f3c3.yaml
+  - workflow-6049e56d-2ec2-4631-a8a4-4c4d5e500039.yaml
+  - workflow-6f1c58a7-2ef6-4bad-a978-20d93e292e43.yaml
+  - workflow-817c147e-8c16-4a61-a742-6d6c01a3020c.yaml
+  - workflow-87598695-611e-445d-9b30-2819a9637cba.yaml
+  - workflow-8e8f4c8e-2426-44a8-9e63-570115d6a566.yaml
+  - workflow-b2098071-a6f9-4f50-840d-c156a461775e.yaml
+  - workflow-cce127d6-7395-4d8f-bf1a-b2fb7c8e6d3b.yaml
+  - workflow-e8ea3868-d81b-439a-b659-418c5d075618.yaml
+  - workflow-eabb3b38-79d9-45fe-b5c4-78a56163b79d.yaml
+platforms:
+  - linux-x86_64
+  - darwin-aarch64

@@ -1,0 +1,10 @@
+type: '@john/axiom-starred-query'
+typeVersion: 2026.05.26.1
+id: e4a2b1cd-9104-4cf9-870f-f0446306dcdc
+name: axiom-starred-query
+version: 1
+tags: {}
+globalArguments:
+  apiUrl: 'https://api.axiom.co'
+  dataset: swamp_club_dev
+methods: {}

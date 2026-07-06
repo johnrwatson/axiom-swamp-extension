@@ -1,0 +1,10 @@
+type: '@john/axiom-dataset'
+typeVersion: 2026.05.26.1
+id: 79f4899b-4aa0-4c05-870c-ed4051f37143
+name: axiom-dataset
+version: 1
+tags: {}
+globalArguments:
+  apiUrl: 'https://api.axiom.co'
+  dataset: swamp_club_dev
+methods: {}

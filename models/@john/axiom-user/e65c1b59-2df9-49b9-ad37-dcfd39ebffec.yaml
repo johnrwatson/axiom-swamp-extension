@@ -1,0 +1,10 @@
+type: '@john/axiom-user'
+typeVersion: 2026.05.26.1
+id: e65c1b59-2df9-49b9-ad37-dcfd39ebffec
+name: axiom-user
+version: 1
+tags: {}
+globalArguments:
+  apiUrl: 'https://api.axiom.co'
+  dataset: swamp_club_dev
+methods: {}

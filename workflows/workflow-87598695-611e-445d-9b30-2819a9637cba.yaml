@@ -1,0 +1,74 @@
+id: 87598695-611e-445d-9b30-2819a9637cba
+name: "@john/axiom-explore"
+description: |
+  Quick interrogation of an Axiom dataset: list everything visible to the token,
+  tail the most recent events, and run a one-shot APL summary.
+tags:
+  domain: observability
+  provider: axiom
+inputs:
+  properties:
+    dataset:
+      type: string
+      description: Axiom dataset to interrogate. Defaults to the @john/axiom model's globalArguments.dataset (or $AXIOM_DATASET).
+    tailLimit:
+      type: integer
+      default: 20
+      description: How many recent events to tail.
+    summaryApl:
+      type: string
+      default: "summarize count() by bin_auto(_time)"
+      description: APL fragment appended after the dataset selector for the rollup step.
+  required: []
+jobs:
+  - name: catalog
+    description: List every dataset the token can see.
+    steps:
+      - name: list
+        description: List datasets.
+        task:
+          type: model_method
+          modelIdOrName: axiom-dataset
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+  - name: interrogate
+    description: Tail recent events and run a one-shot summary against the dataset.
+    dependsOn:
+      - job: catalog
+        condition:
+          type: succeeded
+    steps:
+      - name: tail
+        description: Most-recent events sorted by _time desc.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: tail
+          inputs:
+            dataset: ${{ inputs.dataset }}
+            limit: ${{ inputs.tailLimit }}
+            name: explore-tail
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: summary
+        description: Run an APL rollup so users see the shape of the data, not just rows.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | ${{ inputs.summaryApl }}"
+            name: explore-summary
+        dependsOn:
+          - step: tail
+            condition:
+              type: completed
+        weight: 0
+        allowFailure: false
+    weight: 0
+version: 1

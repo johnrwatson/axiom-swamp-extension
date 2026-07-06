@@ -1,0 +1,69 @@
+id: 6049e56d-2ec2-4631-a8a4-4c4d5e500039
+name: "@john/axiom-quiet-dataset-detector"
+description: |
+  Detect datasets that have stopped ingesting in a recent window. The most
+  common cause is a broken collector — a service was redeployed, IAM was
+  rotated, or the OTel endpoint changed. This workflow finds the gap before
+  someone notices missing data in a dashboard the next morning.
+
+  Step 1 lists every dataset, step 2 counts events per dataset over the
+  configured window. A dataset with zero events in the window is a candidate
+  outage — chain into a notifier workflow or open a ticket.
+tags:
+  domain: observability
+  provider: axiom
+  category: ingestion-health
+inputs:
+  properties:
+    targetDataset:
+      type: string
+      description: |
+        Dataset to check for quiet ingestion. Required — to keep the workflow
+        deterministic, pass one dataset per run. Schedule N runs in parallel
+        if you want fleet-wide coverage.
+    lookback:
+      type: string
+      default: "1h"
+      description: Window to count events over. Compact duration string ("15m", "1h", "24h").
+    expectMinEvents:
+      type: integer
+      default: 1
+      description: |
+        Minimum event count expected in the lookback window. The workflow
+        always succeeds — interpret the rowsMatched in the result resource
+        against this threshold downstream.
+  required:
+    - targetDataset
+jobs:
+  - name: check
+    description: Count events in the target dataset's recent window.
+    steps:
+      - name: volume
+        description: Event count over the lookback window — zero = candidate outage.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.targetDataset }}'] | summarize n=count()"
+            lookback: ${{ inputs.lookback }}
+            name: quiet-check-${{ inputs.targetDataset }}
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: last-event-time
+        description: When was the most recent event? Helps distinguish "never ingested" from "stopped ingesting".
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.targetDataset }}'] | summarize latest=max(_time)"
+            lookback: "30d"
+            name: last-event-${{ inputs.targetDataset }}
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

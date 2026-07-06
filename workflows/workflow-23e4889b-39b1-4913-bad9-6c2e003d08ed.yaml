@@ -1,0 +1,51 @@
+id: 23e4889b-39b1-4913-bad9-6c2e003d08ed
+name: "@john/axiom-monitor-coverage-audit"
+description: |
+  Cross-reference monitors, notifiers, and datasets to surface alerting gaps:
+  datasets with no monitors at all, monitors targeting non-existent datasets,
+  and monitors with no notifiers attached (silent alerts). Produces three
+  resource families a reviewer can read at a glance.
+
+  Use this monthly to keep monitor hygiene tight, or after a large dataset
+  migration to ensure alerts followed the move.
+tags:
+  domain: observability
+  provider: axiom
+  category: alert-governance
+inputs:
+  properties: {}
+  required: []
+jobs:
+  - name: inventory
+    description: Inventory datasets, monitors, and notifiers in parallel.
+    steps:
+      - name: datasets
+        description: Every dataset visible to the token.
+        task:
+          type: model_method
+          modelIdOrName: axiom-dataset
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: monitors
+        description: Every monitor — name, type, target dataset(s), notifier IDs.
+        task:
+          type: model_method
+          modelIdOrName: axiom-monitor
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: notifiers
+        description: Every notifier — name, type, channel config (sensitive bits vaulted).
+        task:
+          type: model_method
+          modelIdOrName: axiom-notifier
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

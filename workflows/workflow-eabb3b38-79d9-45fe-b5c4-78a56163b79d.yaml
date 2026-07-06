@@ -1,0 +1,37 @@
+id: eabb3b38-79d9-45fe-b5c4-78a56163b79d
+name: "@john/axiom-saved-query-backup"
+description: |
+  Bulk-export every starred (saved) APL query in the workspace into swamp
+  data. Use this for:
+    - disaster-recovery snapshots (datasets can be rebuilt; the
+      institutional knowledge in saved queries cannot)
+    - GitOps — diff this workflow's output against a previous run to
+      surface unauthorised changes to shared queries
+    - migrations between Axiom workspaces (pair with `swamp data get` +
+      a corresponding axiom-starred-query create call on the target)
+
+  Each starred query is written as its own resource (factory), so
+  individual ones can be retrieved by name without re-pulling the lot.
+tags:
+  domain: observability
+  provider: axiom
+  category: backup-and-restore
+inputs:
+  properties: {}
+  required: []
+jobs:
+  - name: export
+    description: Pull every starred query.
+    steps:
+      - name: list
+        description: One `starredQuery` resource per saved query — full APL body, metadata, owner.
+        task:
+          type: model_method
+          modelIdOrName: axiom-starred-query
+          methodName: list
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1

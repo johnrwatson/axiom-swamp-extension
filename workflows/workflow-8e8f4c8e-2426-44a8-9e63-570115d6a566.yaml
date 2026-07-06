@@ -1,0 +1,97 @@
+id: 8e8f4c8e-2426-44a8-9e63-570115d6a566
+name: "@john/axiom-schema-audit"
+description: |
+  Audit an Axiom dataset for schema sanity. Dumps every column via APL
+  `getschema`, then runs follow-up rollups so a human reviewer can spot
+  dotted-vs-nested collisions (e.g. `service.name` vs `service\.name`),
+  unusually sparse columns, and the per-group event volume distribution.
+tags:
+  domain: observability
+  provider: axiom
+inputs:
+  properties:
+    dataset:
+      type: string
+      description: Axiom dataset to audit. Required — must exist and the token must have query access.
+    lookback:
+      type: string
+      default: "24h"
+      description: Time window for volume rollups, e.g. "1h", "24h", "7d".
+    groupByField:
+      type: string
+      default: "['service.name']"
+      description: APL column reference used in the volume rollup. Quote dotted names with bracket-string form.
+  required:
+    - dataset
+jobs:
+  - name: audit
+    description: Schema + volume + literal-dot detection.
+    steps:
+      - name: schema
+        description: Dump every column the dataset currently exposes.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | getschema | project ColumnName, ColumnType, DataType | limit 500"
+            lookback: ${{ inputs.lookback }}
+            name: schema-audit-columns
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+      - name: literal-dot-columns
+        description: |
+          Find columns whose name was ingested with a literal `.` (escaped as `\.`
+          by `getschema`). These appear when an event sends a top-level key like
+          `"service.name"` instead of nesting it as `{service: {name: ...}}` and
+          cause silent shadowing of the real flattened column.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | getschema | where ColumnName contains '\\\\.' | project ColumnName, ColumnType, DataType | limit 200"
+            lookback: ${{ inputs.lookback }}
+            name: schema-audit-dotted
+        dependsOn:
+          - step: schema
+            condition:
+              type: completed
+        weight: 0
+        allowFailure: false
+      - name: volume-by-group
+        description: Event volume bucketed by the user-supplied group field — surfaces dead services and dominators.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | summarize n=count() by ${{ inputs.groupByField }} | top 50 by n"
+            lookback: ${{ inputs.lookback }}
+            name: schema-audit-volume
+        dependsOn:
+          - step: schema
+            condition:
+              type: completed
+        weight: 0
+        allowFailure: false
+      - name: totals
+        description: One-row sanity check — total events in the window.
+        task:
+          type: model_method
+          modelIdOrName: axiom-query
+          methodName: apl
+          inputs:
+            apl: "['${{ inputs.dataset }}'] | summarize total=count()"
+            lookback: ${{ inputs.lookback }}
+            name: schema-audit-totals
+        dependsOn:
+          - step: schema
+            condition:
+              type: completed
+        weight: 0
+        allowFailure: false
+    dependsOn: []
+    weight: 0
+version: 1
